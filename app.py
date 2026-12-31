@@ -26,6 +26,8 @@ MAX_FILE_SIZE = 500 * 1024 * 1024
 
 
 def run_job(job_id):
+
+def run_job(job_id):
     job = JOBS[job_id]
 
     try:
@@ -35,17 +37,21 @@ def run_job(job_id):
 
         result = process_job(job)
 
-        job["status"] = "transcribed"
-        job["progress"] = 40
         job["audio_file"] = result["audio_file"]
         job["transcript_file"] = result["transcript_file"]
+        job["translated_file"] = result["translated_file"]
         job["detected_language"] = result["detected_language"]
         job["segments"] = result["segments"]
-        job["message"] = "Speech recognition completed successfully."
+        job["translated_segments"] = result["translated_segments"]
+
+        job["status"] = "translated"
+        job["progress"] = 60
+        job["message"] = "Hindi translation completed successfully."
 
     except Exception as error:
         job["status"] = "failed"
         job["message"] = str(error)
+
 
 
 @app.get("/", response_class=HTMLResponse)
