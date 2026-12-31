@@ -3,11 +3,20 @@ import uuid
 import shutil
 from pathlib import Path
 from datetime import datetime, timezone
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
+
+from fastapi import (
+    FastAPI,
+    UploadFile,
+    File,
+    Form,
+    HTTPException,
+    BackgroundTasks
+)
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from worker import process_job
+
 
 BASE = Path(__file__).parent
 UPLOADS = BASE / "uploads"
@@ -17,13 +26,17 @@ UPLOADS.mkdir(exist_ok=True)
 OUTPUTS.mkdir(exist_ok=True)
 
 app = FastAPI(title="DubVerse AI")
-app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+
+app.mount(
+    "/static",
+    StaticFiles(directory=BASE / "static"),
+    name="static"
+)
 
 JOBS = {}
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
 MAX_FILE_SIZE = 500 * 1024 * 1024
-
 
 
 def run_job(job_id):
@@ -52,10 +65,11 @@ def run_job(job_id):
         job["message"] = str(error)
 
 
-
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    return (
+        BASE / "static" / "index.html"
+    ).read_text(encoding="utf-8")
 
 
 @app.post("/api/dub")
@@ -69,10 +83,16 @@ async def create_dub(
     suffix = Path(video.filename or "").suffix.lower()
 
     if suffix not in ALLOWED_EXTENSIONS:
-        raise HTTPException(400, "Unsupported video format.")
+        raise HTTPException(
+            400,
+            "Unsupported video format."
+        )
 
     if not target_language.strip():
-        raise HTTPException(400, "Select a target language.")
+        raise HTTPException(
+            400,
+            "Select a target language."
+        )
 
     job_id = uuid.uuid4().hex[:12]
     input_path = UPLOADS / f"{job_id}{suffix}"
@@ -82,17 +102,24 @@ async def create_dub(
         with input_path.open("wb") as output:
             while True:
                 chunk = await video.read(1024 * 1024)
+
                 if not chunk:
                     break
 
                 size += len(chunk)
+
                 if size > MAX_FILE_SIZE:
-                    raise HTTPException(413, "Video exceeds 500 MB.")
+                    raise HTTPException(
+                        413,
+                        "Video exceeds 500 MB."
+                    )
 
                 output.write(chunk)
+
     except Exception:
         input_path.unlink(missing_ok=True)
         raise
+
     finally:
         await video.close()
 
@@ -112,21 +139,35 @@ async def create_dub(
     }
 
     JOBS[job_id] = job
-    background_tasks.add_task(run_job, job_id)
 
-    return {"success": True, "job": job}
+    background_tasks.add_task(
+        run_job,
+        job_id
+    )
+
+    return {
+        "success": True,
+        "job": job
+    }
 
 
 @app.get("/api/job/{job_id}")
 def get_job(job_id: str):
     if job_id not in JOBS:
-        raise HTTPException(404, "Job not found.")
+        raise HTTPException(
+            404,
+            "Job not found."
+        )
+
     return JOBS[job_id]
 
 
 @app.get("/api/jobs")
 def list_jobs():
-    return {"total": len(JOBS), "jobs": list(JOBS.values())}
+    return {
+        "total": len(JOBS),
+        "jobs": list(JOBS.values())
+    }
 
 
 @app.get("/api/download/{job_id}")
@@ -134,17 +175,30 @@ def download(job_id: str):
     job = JOBS.get(job_id)
 
     if not job:
-        raise HTTPException(404, "Job not found.")
+        raise HTTPException(
+            404,
+            "Job not found."
+        )
 
     if job["status"] != "completed" or not job["output_file"]:
-        raise HTTPException(409, "Dubbed video is not ready.")
+        raise HTTPException(
+            409,
+            "Dubbed video is not ready."
+        )
 
     path = OUTPUTS / Path(job["output_file"]).name
 
     if not path.is_file():
-        raise HTTPException(404, "Output video not found.")
+        raise HTTPException(
+            404,
+            "Output video not found."
+        )
 
-    return FileResponse(path, filename=path.name, media_type="video/mp4")
+    return FileResponse(
+        path,
+        filename=path.name,
+        media_type="video/mp4"
+    )
 
 
 @app.get("/api/health")
