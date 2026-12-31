@@ -9,17 +9,19 @@ OUTPUTS = Path("outputs")
 UPLOADS.mkdir(exist_ok=True)
 OUTPUTS.mkdir(exist_ok=True)
 
-# Small CPU model to reduce memory usage
 model = None
+
 
 def get_model():
     global model
+
     if model is None:
         model = WhisperModel(
             "tiny",
             device="cpu",
             compute_type="int8"
         )
+
     return model
 
 
@@ -32,23 +34,27 @@ def process_job(job):
 
     audio = OUTPUTS / f"{job_id}_audio.wav"
 
-    result = subprocess.run([
-    "ffmpeg",
-    "-hide_banner",
-    "-y",
-    "-i", str(video),
-    "-map", "0:a:0",
-    "-vn",
-    "-ac", "1",
-    "-ar", "16000",
-    "-c:a", "pcm_s16le",
-    str(audio)
-], capture_output=True, text=True)
-
-if result.returncode != 0:
-    raise RuntimeError(
-        "Audio extraction failed: " + result.stderr[-2000:]
+    result = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-y",
+            "-i", str(video),
+            "-map", "0:a:0",
+            "-vn",
+            "-ac", "1",
+            "-ar", "16000",
+            "-c:a", "pcm_s16le",
+            str(audio)
+        ],
+        capture_output=True,
+        text=True
     )
+
+    if result.returncode != 0:
+        raise RuntimeError(
+            "Audio extraction failed: " + result.stderr[-2000:]
+        )
 
     job["progress"] = 35
     job["message"] = "Recognising speech with Whisper."
