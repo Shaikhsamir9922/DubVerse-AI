@@ -32,14 +32,23 @@ def process_job(job):
 
     audio = OUTPUTS / f"{job_id}_audio.wav"
 
-    subprocess.run([
-        "ffmpeg", "-y",
-        "-i", str(video),
-        "-vn",
-        "-ac", "1",
-        "-ar", "16000",
-        str(audio)
-    ], check=True)
+    result = subprocess.run([
+    "ffmpeg",
+    "-hide_banner",
+    "-y",
+    "-i", str(video),
+    "-map", "0:a:0",
+    "-vn",
+    "-ac", "1",
+    "-ar", "16000",
+    "-c:a", "pcm_s16le",
+    str(audio)
+], capture_output=True, text=True)
+
+if result.returncode != 0:
+    raise RuntimeError(
+        "Audio extraction failed: " + result.stderr[-2000:]
+    )
 
     job["progress"] = 35
     job["message"] = "Recognising speech with Whisper."
