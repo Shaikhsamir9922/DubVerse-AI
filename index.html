@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DubVerse AI — Video Dubbing Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/">DUBVERSE <span>AI</span></a><span class="pill">YOUR VIDEO · ANY LANGUAGE</span></header>
+<main>
+<section class="hero"><p class="eyebrow">AI VIDEO LOCALIZATION STUDIO</p><h1>Your voice.<br><em>Every language.</em></h1><p class="sub">Upload a video, choose a language, and prepare a voice-preserving dub with lip-sync.</p></section>
+<section class="studio">
+<form id="dubForm">
+<label class="drop" for="video"><div class="uploadicon">↑</div><strong id="fileTitle">Drop your video here</strong><span id="fileMeta">or tap to browse · MP4, MOV, MKV, WebM</span><input id="video" name="video" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" required></label>
+<div class="settings">
+<div><label for="language">DUB INTO</label><select id="language" name="target_language"><option value="hi">Hindi</option><option value="en">English</option><option value="mr">Marathi</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="pt">Portuguese</option><option value="ar">Arabic</option></select></div>
+<div><label for="voice">VOICE STYLE</label><select id="voice" name="voice_mode"><option value="preserve">Preserve original speaker's voice</option><option value="natural">Natural AI voice</option></select></div>
+</div>
+<label class="toggle"><input id="lip" name="lip_sync" type="checkbox" checked><span class="switch"></span><span><b>AI lip-sync</b><small>Align mouth movement with translated speech</small></span></label>
+<button id="submit" type="submit">Prepare my dubbed video <span>→</span></button>
+<p class="fine">Your video is uploaded to the server you deploy. Use only videos and voices you have permission to use.</p>
+</form>
+<div id="status" class="status" aria-live="polite"></div>
+</section>
+<section class="steps"><div><b>01</b><strong>Upload</strong><span>Choose your video</span></div><div><b>02</b><strong>Localize</strong><span>Translate and preserve voice</span></div><div><b>03</b><strong>Export</strong><span>Download your dubbed video</span></div></section>
+</main>
+<footer>© 2026 DubVerse AI <span>Built for creators</span></footer>
+<script src="/static/app.js"></script>
+</body></html>
