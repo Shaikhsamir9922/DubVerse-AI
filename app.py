@@ -31,14 +31,17 @@ def run_job(job_id):
     try:
         job["status"] = "processing"
         job["progress"] = 10
-        job["message"] = "Extracting audio from video."
+        job["message"] = "Extracting audio and recognising speech."
 
         result = process_job(job)
 
-        job["status"] = "audio_extracted"
-        job["progress"] = 25
+        job["status"] = "transcribed"
+        job["progress"] = 40
         job["audio_file"] = result["audio_file"]
-        job["message"] = "Audio extracted successfully. AI speech processing is next."
+        job["transcript_file"] = result["transcript_file"]
+        job["detected_language"] = result["detected_language"]
+        job["segments"] = result["segments"]
+        job["message"] = "Speech recognition completed successfully."
 
     except Exception as error:
         job["status"] = "failed"
