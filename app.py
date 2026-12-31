@@ -25,7 +25,6 @@ ALLOWED_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
 MAX_FILE_SIZE = 500 * 1024 * 1024
 
 
-def run_job(job_id):
 
 def run_job(job_id):
     job = JOBS[job_id]
