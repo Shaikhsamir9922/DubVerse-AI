@@ -1,13 +1,13 @@
 
-import os
 import uuid
 import shutil
 from pathlib import Path
 from datetime import datetime, timezone
-
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
+
+from worker import process_job
 
 BASE = Path(__file__).parent
 UPLOADS = BASE / "uploads"
@@ -17,30 +17,42 @@ UPLOADS.mkdir(exist_ok=True)
 OUTPUTS.mkdir(exist_ok=True)
 
 app = FastAPI(title="DubVerse AI")
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
-app.mount(
-    "/static",
-    StaticFiles(directory=BASE / "static"),
-    name="static"
-)
-
-# Temporary job storage.
-# Jobs reset when the server restarts.
 JOBS = {}
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm"}
-MAX_FILE_SIZE = 500 * 1024 * 1024  # 500 MB
+MAX_FILE_SIZE = 500 * 1024 * 1024
+
+
+def run_job(job_id):
+    job = JOBS[job_id]
+
+    try:
+        job["status"] = "processing"
+        job["progress"] = 10
+        job["message"] = "Extracting audio from video."
+
+        result = process_job(job)
+
+        job["status"] = "audio_extracted"
+        job["progress"] = 25
+        job["audio_file"] = result["audio_file"]
+        job["message"] = "Audio extracted successfully. AI speech processing is next."
+
+    except Exception as error:
+        job["status"] = "failed"
+        job["message"] = str(error)
 
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return (
-        BASE / "static" / "index.html"
-    ).read_text(encoding="utf-8")
+    return (BASE / "static" / "index.html").read_text(encoding="utf-8")
 
 
 @app.post("/api/dub")
 async def create_dub(
+    background_tasks: BackgroundTasks,
     video: UploadFile = File(...),
     target_language: str = Form(...),
     voice_mode: str = Form("preserve"),
@@ -49,49 +61,38 @@ async def create_dub(
     suffix = Path(video.filename or "").suffix.lower()
 
     if suffix not in ALLOWED_EXTENSIONS:
-        raise HTTPException(
-            400,
-            "Please upload MP4, MOV, MKV, or WebM."
-        )
+        raise HTTPException(400, "Unsupported video format.")
 
     if not target_language.strip():
         raise HTTPException(400, "Select a target language.")
 
     job_id = uuid.uuid4().hex[:12]
     input_path = UPLOADS / f"{job_id}{suffix}"
-
     size = 0
 
     try:
         with input_path.open("wb") as output:
             while True:
                 chunk = await video.read(1024 * 1024)
-
                 if not chunk:
                     break
 
                 size += len(chunk)
-
                 if size > MAX_FILE_SIZE:
-                    raise HTTPException(
-                        413,
-                        "Video is too large. Maximum size is 500 MB."
-                    )
+                    raise HTTPException(413, "Video exceeds 500 MB.")
 
                 output.write(chunk)
-
     except Exception:
         input_path.unlink(missing_ok=True)
         raise
-
     finally:
         await video.close()
 
     job = {
         "job_id": job_id,
-        "status": "waiting_for_worker",
+        "status": "queued",
         "progress": 0,
-        "message": "Video uploaded. Waiting for the AI dubbing worker.",
+        "message": "Video uploaded. Audio extraction queued.",
         "created_at": datetime.now(timezone.utc).isoformat(),
         "settings": {
             "target_language": target_language,
@@ -103,29 +104,21 @@ async def create_dub(
     }
 
     JOBS[job_id] = job
+    background_tasks.add_task(run_job, job_id)
 
-    return {
-        "success": True,
-        "job": job
-    }
+    return {"success": True, "job": job}
 
 
 @app.get("/api/job/{job_id}")
 def get_job(job_id: str):
-    job = JOBS.get(job_id)
-
-    if not job:
+    if job_id not in JOBS:
         raise HTTPException(404, "Job not found.")
-
-    return job
+    return JOBS[job_id]
 
 
 @app.get("/api/jobs")
 def list_jobs():
-    return {
-        "total": len(JOBS),
-        "jobs": list(JOBS.values())
-    }
+    return {"total": len(JOBS), "jobs": list(JOBS.values())}
 
 
 @app.get("/api/download/{job_id}")
@@ -136,21 +129,14 @@ def download(job_id: str):
         raise HTTPException(404, "Job not found.")
 
     if job["status"] != "completed" or not job["output_file"]:
-        raise HTTPException(
-            409,
-            "This dubbing job has not completed."
-        )
+        raise HTTPException(409, "Dubbed video is not ready.")
 
     path = OUTPUTS / Path(job["output_file"]).name
 
     if not path.is_file():
         raise HTTPException(404, "Output video not found.")
 
-    return FileResponse(
-        path,
-        filename=path.name,
-        media_type="video/mp4"
-    )
+    return FileResponse(path, filename=path.name, media_type="video/mp4")
 
 
 @app.get("/api/health")
@@ -158,6 +144,6 @@ def health():
     return {
         "status": "ok",
         "service": "DubVerse AI",
-        "ai_worker": "not_connected",
+        "ffmpeg_available": shutil.which("ffmpeg") is not None,
         "active_jobs": len(JOBS)
     }
